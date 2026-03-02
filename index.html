@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rewards</title>
+    <style>
+      :root {
+        --canvas-bg: #ffffff;
+        --title: #0a0b0d;
+        --muted: #5b616e;
+        --positive: #098551;
+        --positive-soft: #65d6a7;
+        --chip-active-bg: #f5fffb;
+        --icon-bg: #eef0f3;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #dcdcdc;
+        font-family: "Coinbase Sans", "Avenir Next", "Segoe UI", sans-serif;
+      }
+
+      .frame {
+        width: 375px;
+        height: 260px;
+        background: var(--canvas-bg);
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 500;
+        color: var(--title);
+      }
+
+      .icon-button {
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--icon-bg);
+        display: inline-grid;
+        place-items: center;
+        padding: 0;
+      }
+
+      .icon-button img {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+
+      .balance-wrap {
+        margin-top: 30px;
+      }
+
+      .balance {
+        margin: 0;
+        font-family: "Coinbase Display", "Avenir Next", "Segoe UI", sans-serif;
+        font-size: 48px;
+        line-height: 56px;
+        letter-spacing: 0;
+        white-space: nowrap;
+        position: relative;
+        display: inline-block;
+        overflow: hidden;
+      }
+
+      .base-amount {
+        color: var(--positive);
+      }
+
+      .gain {
+        color: var(--positive-soft);
+      }
+
+      .gain-static {
+        color: var(--positive-soft);
+      }
+
+      .gain-last {
+        display: inline-flex;
+        position: relative;
+        width: 0.66em;
+        height: 56px;
+        overflow: hidden;
+        vertical-align: bottom;
+        color: var(--positive-soft);
+        margin-left: 0.01em;
+      }
+
+      .digit-trail {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.18) 35%,
+          rgba(255, 255, 255, 0) 100%
+        );
+        opacity: 0;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .digit-shimmer {
+        position: absolute;
+        top: 0;
+        left: -140%;
+        width: 140%;
+        height: 100%;
+        background: linear-gradient(
+          105deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.24) 52%,
+          rgba(255, 255, 255, 0) 100%
+        );
+        opacity: 0;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      .digit-track {
+        display: flex;
+        flex-direction: column;
+        will-change: transform;
+        position: relative;
+        z-index: 2;
+      }
+
+      .digit-cell {
+        height: 56px;
+        line-height: 56px;
+      }
+
+      .gain-last.is-spinning .digit-trail {
+        animation: digit-trail-fade 240ms ease-out;
+      }
+
+      .gain-last.is-spinning .digit-shimmer {
+        animation: digit-shimmer-sweep 160ms cubic-bezier(0.2, 0.9, 0.2, 1);
+      }
+
+      .carry-digit {
+        display: inline-block;
+      }
+
+      .wave-char,
+      .gain-last {
+        display: inline-block;
+      }
+
+      .wave-char.is-wave,
+      .gain-last.is-wave {
+        animation-name: number-wave;
+        animation-duration: 440ms;
+        animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+        animation-fill-mode: both;
+        animation-delay: calc(var(--wave-order, 0) * 68ms);
+      }
+
+      .carry-digit.is-carry {
+        animation: carry-nudge 170ms cubic-bezier(0.2, 0.9, 0.25, 1);
+      }
+
+      .gain-last.is-reduced-motion .digit-trail,
+      .gain-last.is-reduced-motion .digit-shimmer {
+        display: none;
+      }
+
+      @keyframes digit-trail-fade {
+        0% {
+          opacity: 0.06;
+          transform: translateY(-6px);
+        }
+        35% {
+          opacity: 0.22;
+          transform: translateY(0);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+      }
+
+      @keyframes digit-shimmer-sweep {
+        0% {
+          opacity: 0;
+          transform: translateX(0);
+        }
+        20% {
+          opacity: 0.24;
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(185%);
+        }
+      }
+
+      @keyframes carry-nudge {
+        0% {
+          transform: translateY(0) scale(1);
+          filter: brightness(1);
+        }
+        45% {
+          transform: translateY(-2px) scale(1.03);
+          filter: brightness(1.15);
+        }
+        100% {
+          transform: translateY(0) scale(1);
+          filter: brightness(1);
+        }
+      }
+
+      @keyframes number-wave {
+        0% {
+          transform: none;
+          filter: brightness(1);
+        }
+        40% {
+          transform: none;
+          filter: brightness(1.24);
+        }
+        100% {
+          transform: none;
+          filter: brightness(1);
+        }
+      }
+
+      .range-row {
+        margin-top: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .chip {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-family: "Coinbase Sans", "Avenir Next", "Segoe UI", sans-serif;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        border-radius: 999px;
+        padding: 8px 12px;
+      }
+
+      .chip.active {
+        background: var(--chip-active-bg);
+        color: var(--positive);
+      }
+
+      .confetti-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 4;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="frame" aria-label="Rewards">
+      <header class="section-header">
+        <h1 class="section-title">Rewards</h1>
+        <button class="icon-button" aria-label="Go to rewards details">
+          <img src="https://www.figma.com/api/mcp/asset/409f137a-8f4f-46b9-97fe-68ff1fef35c8" alt="" />
+        </button>
+      </header>
+
+      <section class="balance-wrap" aria-label="Balance">
+        <p class="balance">
+          <span class="base-amount" id="base-amount">99.</span><span class="gain gain-static" id="gain-static"><span id="gain-static-prefix">9999999</span><span class="carry-digit" id="carry-digit">9</span></span><span class="gain-last" id="gain-last"><span class="digit-trail" id="digit-trail"></span><span class="digit-shimmer" id="digit-shimmer"></span><span class="digit-track" id="digit-track"></span></span>
+        </p>
+      </section>
+
+      <nav class="range-row" aria-label="Time range">
+        <button class="chip active" data-range="1W" aria-pressed="true">1W</button>
+        <button class="chip" data-range="1M" aria-pressed="false">1M</button>
+        <button class="chip" data-range="1Y" aria-pressed="false">1Y</button>
+        <button class="chip" data-range="YTD" aria-pressed="false">YTD</button>
+        <button class="chip" data-range="ALL" aria-pressed="false">ALL</button>
+      </nav>
+
+      <canvas class="confetti-canvas" id="confetti-canvas" aria-hidden="true"></canvas>
+    </main>
+
+    <div id="agentation-root" aria-hidden="true"></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.3.1",
+          "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+          "react-dom": "https://esm.sh/react-dom@18.3.1",
+          "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
+        }
+      }
+    </script>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { Agentation } from "/node_modules/agentation/dist/index.mjs";
+
+      const root = document.getElementById("agentation-root");
+      if (root) {
+        createRoot(root).render(React.createElement(Agentation));
+      }
+    </script>
+    <script>
+      const SCALE = 1000000000;
+      const HUNDRED_UNITS = 100 * SCALE;
+      const rangeConfig = {
+        "1W": { startUnits: 99999999999, stepUnits: 1 },
+        "1M": { startUnits: 99999999600, stepUnits: 3 },
+        "1Y": { startUnits: 99999998900, stepUnits: 7 },
+        "YTD": { startUnits: 99999999200, stepUnits: 5 },
+        "ALL": { startUnits: 99999997500, stepUnits: 11 }
+      };
+
+      const baseAmountEl = document.getElementById("base-amount");
+      const balanceEl = document.querySelector(".balance");
+      const gainStaticPrefixEl = document.getElementById("gain-static-prefix");
+      const carryDigitEl = document.getElementById("carry-digit");
+      const gainLastEl = document.getElementById("gain-last");
+      const digitTrackEl = document.getElementById("digit-track");
+      const confettiCanvasEl = document.getElementById("confetti-canvas");
+      const confettiCtx = confettiCanvasEl ? confettiCanvasEl.getContext("2d") : null;
+      const chips = Array.from(document.querySelectorAll(".chip[data-range]"));
+
+      let activeRange = "1W";
+      let rewardUnits = rangeConfig[activeRange].startUnits;
+      let stepUnits = rangeConfig[activeRange].stepUnits;
+      let currentDigit = 0;
+      let currentIndex = 0;
+      let digitAnimation;
+      let spinStateTimer;
+      let tickTimer;
+      let confettiRafId = null;
+      let confettiLastTimestamp = 0;
+      const confettiParticles = [];
+      const DIGIT_HEIGHT = 56;
+      const SPIN_BASE_MS = 620;
+      const SPIN_PER_STEP_MS = 70;
+      const SPIN_MAX_MS = 900;
+      const MIN_TICK_MS = 880;
+      const MAX_TICK_MS = 1120;
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let isReducedMotion = motionQuery.matches;
+
+      for (let i = 0; i < 20; i += 1) {
+        const cell = document.createElement("span");
+        cell.className = "digit-cell";
+        cell.textContent = String(i % 10);
+        digitTrackEl.appendChild(cell);
+      }
+
+      function setReducedMotionState(value) {
+        isReducedMotion = value;
+        gainLastEl.classList.toggle("is-reduced-motion", value);
+        if (value) {
+          stopConfetti();
+        }
+      }
+
+      setReducedMotionState(isReducedMotion);
+
+      if (typeof motionQuery.addEventListener === "function") {
+        motionQuery.addEventListener("change", (event) => {
+          setReducedMotionState(event.matches);
+        });
+      } else if (typeof motionQuery.addListener === "function") {
+        motionQuery.addListener((event) => {
+          setReducedMotionState(event.matches);
+        });
+      }
+
+      function resizeConfettiCanvas() {
+        if (!confettiCanvasEl || !confettiCtx) {
+          return;
+        }
+
+        const rect = confettiCanvasEl.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        confettiCanvasEl.width = Math.max(1, Math.floor(rect.width * dpr));
+        confettiCanvasEl.height = Math.max(1, Math.floor(rect.height * dpr));
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeConfettiCanvas);
+      resizeConfettiCanvas();
+
+      function setDigitImmediately(digit) {
+        if (digitAnimation) {
+          digitAnimation.cancel();
+          digitAnimation = null;
+        }
+
+        gainLastEl.classList.remove("is-spinning");
+        currentDigit = digit;
+        currentIndex = digit % 10;
+        digitTrackEl.style.transform = `translateY(-${currentIndex * DIGIT_HEIGHT}px)`;
+      }
+
+      function renderWaveChars(targetEl, value, orderOffset) {
+        const chars = Array.from(value);
+        targetEl.innerHTML = chars
+          .map((char, index) => {
+            const escaped = char === " " ? "&nbsp;" : char;
+            return `<span class="wave-char" data-wave-node style="--wave-order:${orderOffset + index}">${escaped}</span>`;
+          })
+          .join("");
+        return orderOffset + chars.length;
+      }
+
+      function setStaticDigits(staticPart, orderOffset) {
+        const prefix = staticPart.slice(0, -1);
+        const carryDigit = staticPart.slice(-1) || "0";
+        const nextOrder = renderWaveChars(gainStaticPrefixEl, prefix, orderOffset);
+        carryDigitEl.textContent = carryDigit;
+        carryDigitEl.style.setProperty("--wave-order", String(nextOrder));
+        carryDigitEl.setAttribute("data-wave-node", "");
+        return nextOrder + 1;
+      }
+
+      function triggerCarryPulse() {
+        if (isReducedMotion) {
+          return;
+        }
+
+        carryDigitEl.classList.remove("is-carry");
+        void carryDigitEl.offsetWidth;
+        carryDigitEl.classList.add("is-carry");
+      }
+
+      function triggerRolloverWave() {
+        if (isReducedMotion || !balanceEl) {
+          return;
+        }
+
+        const waveNodes = balanceEl.querySelectorAll("[data-wave-node]");
+        waveNodes.forEach((node) => {
+          node.classList.remove("is-wave");
+        });
+        void balanceEl.offsetWidth;
+        waveNodes.forEach((node) => {
+          node.classList.add("is-wave");
+        });
+      }
+
+      function getNextTickDelay() {
+        return Math.round(MIN_TICK_MS + Math.random() * (MAX_TICK_MS - MIN_TICK_MS));
+      }
+
+      function drawConfettiPiece(ctx, particle) {
+        const radius = Math.min(particle.w, particle.h) / 2;
+        ctx.beginPath();
+        ctx.moveTo(-particle.w / 2 + radius, -particle.h / 2);
+        ctx.lineTo(particle.w / 2 - radius, -particle.h / 2);
+        ctx.quadraticCurveTo(particle.w / 2, -particle.h / 2, particle.w / 2, -particle.h / 2 + radius);
+        ctx.lineTo(particle.w / 2, particle.h / 2 - radius);
+        ctx.quadraticCurveTo(particle.w / 2, particle.h / 2, particle.w / 2 - radius, particle.h / 2);
+        ctx.lineTo(-particle.w / 2 + radius, particle.h / 2);
+        ctx.quadraticCurveTo(-particle.w / 2, particle.h / 2, -particle.w / 2, particle.h / 2 - radius);
+        ctx.lineTo(-particle.w / 2, -particle.h / 2 + radius);
+        ctx.quadraticCurveTo(-particle.w / 2, -particle.h / 2, -particle.w / 2 + radius, -particle.h / 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function stopConfetti() {
+        if (confettiRafId !== null) {
+          cancelAnimationFrame(confettiRafId);
+          confettiRafId = null;
+        }
+        confettiParticles.length = 0;
+        confettiLastTimestamp = 0;
+        if (confettiCtx && confettiCanvasEl) {
+          confettiCtx.clearRect(0, 0, confettiCanvasEl.clientWidth, confettiCanvasEl.clientHeight);
+        }
+      }
+
+      function animateConfetti(timestamp) {
+        if (!confettiCtx || !confettiCanvasEl) {
+          confettiRafId = null;
+          return;
+        }
+
+        if (!confettiLastTimestamp) {
+          confettiLastTimestamp = timestamp;
+        }
+        const dt = Math.min(0.05, (timestamp - confettiLastTimestamp) / 1000);
+        confettiLastTimestamp = timestamp;
+
+        const width = confettiCanvasEl.clientWidth;
+        const height = confettiCanvasEl.clientHeight;
+        confettiCtx.clearRect(0, 0, width, height);
+
+        for (let i = confettiParticles.length - 1; i >= 0; i -= 1) {
+          const p = confettiParticles[i];
+          p.age += dt;
+
+          if (p.age < p.delay) {
+            continue;
+          }
+
+          const activeAge = p.age - p.delay;
+          p.opacity = Math.min(1, activeAge / 0.25);
+
+          p.vx *= Math.pow(p.drag, dt * 60);
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rotation += p.spin * dt;
+
+          if (p.y > height + 24 || p.x < -30 || p.x > width + 30) {
+            confettiParticles.splice(i, 1);
+            continue;
+          }
+
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rotation);
+          confettiCtx.globalAlpha = p.opacity;
+          confettiCtx.fillStyle = p.color;
+          drawConfettiPiece(confettiCtx, p);
+          confettiCtx.restore();
+        }
+
+        if (confettiParticles.length > 0) {
+          confettiRafId = requestAnimationFrame(animateConfetti);
+        } else {
+          confettiRafId = null;
+          confettiLastTimestamp = 0;
+        }
+      }
+
+      function triggerConfetti() {
+        if (isReducedMotion || !confettiCanvasEl || !confettiCtx) {
+          return;
+        }
+
+        resizeConfettiCanvas();
+        confettiParticles.length = 0;
+
+        const width = confettiCanvasEl.clientWidth;
+        const height = confettiCanvasEl.clientHeight;
+        const colors = ["#22d3ee", "#f97316", "#facc15", "#ec4899", "#8b5cf6", "#22c55e"];
+        const pieceCount = 9;
+
+        for (let i = 0; i < pieceCount; i += 1) {
+          const lane = i / Math.max(1, pieceCount - 1);
+          const xStart = width * (0.1 + lane * 0.8) + (-6 + Math.random() * 12);
+          const velocityX = -12 + Math.random() * 24;
+          const velocityY = 38 + Math.random() * 24;
+          const isRibbon = Math.random() > 0.35;
+
+          confettiParticles.push({
+            x: xStart,
+            y: -18 - Math.random() * 40,
+            vx: velocityX,
+            vy: velocityY,
+            gravity: 120 + Math.random() * 55,
+            drag: 0.996 + Math.random() * 0.0025,
+            rotation: Math.random() * Math.PI * 2,
+            spin: (-2.4 + Math.random() * 4.8),
+            w: isRibbon ? (6 + Math.random() * 4) : (6 + Math.random() * 5),
+            h: isRibbon ? (13 + Math.random() * 9) : (7 + Math.random() * 5),
+            color: colors[i % colors.length],
+            opacity: 0,
+            age: 0,
+            delay: i * 0.12 + Math.random() * 0.18
+          });
+        }
+
+        if (confettiRafId === null) {
+          confettiRafId = requestAnimationFrame(animateConfetti);
+        }
+      }
+
+      function scheduleNextTick() {
+        if (tickTimer) {
+          clearTimeout(tickTimer);
+        }
+
+        tickTimer = setTimeout(() => {
+          const previousUnits = rewardUnits;
+          const effectiveStepUnits = rewardUnits >= HUNDRED_UNITS ? Math.max(stepUnits, 10) : stepUnits;
+          rewardUnits += effectiveStepUnits;
+          const crossedHundred = previousUnits < HUNDRED_UNITS && rewardUnits >= HUNDRED_UNITS;
+          renderBalance(true, crossedHundred);
+          scheduleNextTick();
+        }, getNextTickDelay());
+      }
+
+      function spinToDigit(nextDigit) {
+        const steps = (nextDigit - currentDigit + 10) % 10;
+        if (steps === 0) {
+          return;
+        }
+
+        if (digitAnimation) {
+          digitAnimation.cancel();
+          digitAnimation = null;
+          digitTrackEl.style.transform = `translateY(-${currentIndex * DIGIT_HEIGHT}px)`;
+        }
+
+        const startIndex = currentIndex;
+        const endIndex = startIndex + steps;
+        const startY = -startIndex * DIGIT_HEIGHT;
+        const endY = -endIndex * DIGIT_HEIGHT;
+        const duration = Math.min(SPIN_BASE_MS + steps * SPIN_PER_STEP_MS, SPIN_MAX_MS);
+
+        gainLastEl.classList.add("is-spinning");
+        if (spinStateTimer) {
+          clearTimeout(spinStateTimer);
+        }
+        spinStateTimer = setTimeout(() => {
+          gainLastEl.classList.remove("is-spinning");
+        }, Math.max(260, duration));
+
+        digitAnimation = digitTrackEl.animate(
+          [
+            { transform: `translateY(${startY}px)` },
+            { transform: `translateY(${endY - 9}px)`, offset: 0.78 },
+            { transform: `translateY(${endY + 2}px)`, offset: 0.9 },
+            { transform: `translateY(${endY}px)`, offset: 1 }
+          ],
+          {
+            duration,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            fill: "forwards"
+          }
+        );
+
+        digitAnimation.onfinish = () => {
+          currentIndex = endIndex % 10;
+          currentDigit = nextDigit;
+          digitTrackEl.style.transform = `translateY(-${currentIndex * DIGIT_HEIGHT}px)`;
+          digitAnimation = null;
+        };
+
+        digitAnimation.oncancel = () => {
+          digitTrackEl.style.transform = `translateY(-${currentIndex * DIGIT_HEIGHT}px)`;
+          digitAnimation = null;
+        };
+      }
+
+      function renderBalance(animateDigit, shouldCelebrate = false) {
+        const wholePart = Math.floor(rewardUnits / SCALE);
+        const fractionalDigits = wholePart >= 100 ? 8 : 9;
+        const fractionalPart = String(rewardUnits % SCALE).padStart(9, "0").slice(0, fractionalDigits);
+        const staticPart = fractionalPart.slice(0, -1);
+        const lastDigit = Number(fractionalPart.slice(-1));
+        const shouldPulseCarry = animateDigit && currentDigit === 9 && lastDigit === 0;
+
+        let waveOrder = 0;
+        waveOrder = renderWaveChars(baseAmountEl, `${wholePart}.`, waveOrder);
+        waveOrder = setStaticDigits(staticPart, waveOrder);
+        gainLastEl.style.setProperty("--wave-order", String(waveOrder));
+        gainLastEl.setAttribute("data-wave-node", "");
+
+        if (shouldPulseCarry) {
+          triggerCarryPulse();
+          triggerRolloverWave();
+        }
+
+        if (shouldCelebrate) {
+          triggerConfetti();
+        }
+
+        if (animateDigit && !isReducedMotion) {
+          spinToDigit(lastDigit);
+        } else {
+          setDigitImmediately(lastDigit);
+        }
+      }
+
+      function setActiveRange(range) {
+        activeRange = range;
+        rewardUnits = rangeConfig[range].startUnits;
+        stepUnits = rangeConfig[range].stepUnits;
+
+        chips.forEach((chip) => {
+          const selected = chip.dataset.range === range;
+          chip.classList.toggle("active", selected);
+          chip.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+
+        renderBalance(true, false);
+        scheduleNextTick();
+      }
+
+      chips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          setActiveRange(chip.dataset.range);
+        });
+      });
+
+      renderBalance(false);
+      scheduleNextTick();
+    </script>
+  </body>
+</html>
